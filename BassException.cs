@@ -1,18 +1,17 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace VoidLib2
+﻿namespace VoidLib2
 {
     public class BassException : Exception
     {
         public int ErrorCode { get; }
+        public string ErrorName { get; }
+        public string ErrorDescription { get; }
 
-        public BassException(int errorCode) : base(NativeBass.GetErrorMessage(errorCode))
+        public BassException(int errorCode)
+            : base($"{NativeBass.GetErrorName(errorCode)} ({errorCode}): {NativeBass.GetErrorMessage(errorCode)}")
         {
             ErrorCode = errorCode;
+            ErrorName = NativeBass.GetErrorName(errorCode);
+            ErrorDescription = NativeBass.GetErrorMessage(errorCode);
         }
     }
 }
