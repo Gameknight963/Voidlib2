@@ -22,7 +22,7 @@ namespace VoidLib2
 
         public void Add(string speakerName, AudioClip clip)
         {
-            var existing = _manager.chirpList.ToArray().FirstOrDefault(x => x.speakerName == speakerName);
+            ChirpData? existing = _manager.chirpList.ToArray().FirstOrDefault(x => x.speakerName == speakerName);
             if (existing != null)
                 existing.chirpSound = clip;
             else
@@ -31,7 +31,7 @@ namespace VoidLib2
 
         public void Remove(string speakerName)
         {
-            var existing = _manager.chirpList.ToArray().FirstOrDefault(x => x.speakerName == speakerName);
+            ChirpData? existing = _manager.chirpList.ToArray().FirstOrDefault(x => x.speakerName == speakerName);
             if (existing != null)
                 _manager.chirpList.Remove(existing);
         }
