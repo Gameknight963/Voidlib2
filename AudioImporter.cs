@@ -20,7 +20,7 @@ namespace VoidLib2
             /// <exception cref="FileNotFoundException">
             /// Thrown if <paramref name="filePath"/> does not exist.
             /// </exception>
-            public static AudioClip? Load(string filePath)
+            public static AudioClip Load(string filePath)
             {
                 if (!File.Exists(filePath))
                     throw new FileNotFoundException(filePath);
@@ -50,7 +50,7 @@ namespace VoidLib2
             /// <param name="format">The format of the audio data contained in the stream.</param>
             /// <param name="name">The name to assign to the created <see cref="AudioClip"/>.</param>
             /// <returns>The loaded <see cref="AudioClip"/>.</returns>
-            public static AudioClip? Load(Stream stream, AudioFileFormat format, string name = "AudioClip")
+            public static AudioClip Load(Stream stream, AudioFileFormat format, string name = "AudioClip")
             {
                 WaveStream reader = format switch
                 {
