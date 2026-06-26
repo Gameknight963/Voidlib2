@@ -1,77 +1,41 @@
-﻿using NAudio.Wave;
+﻿using HarmonyLib;
+using Il2CppSystem.Runtime.Remoting.Messaging;
+using NAudio.Utils;
+using NAudio.Wave;
+using System.Diagnostics.CodeAnalysis;
 using UnityEngine;
 
 namespace VoidLib2
 {
     public static class AudioImporter
     {
-        public readonly struct ImportResult
-        {
-            public readonly int Value;
-            public readonly bool WasAttempted;
-            public bool Success => WasAttempted && Value == 0;
-
-            public static ImportResult Ok => new(0, true);
-            public static ImportResult NotAttempted => new(0, false);
-
-            public ImportResult(int value, bool attemped = false)
-            {
-                Value = value;
-                WasAttempted = attemped;
-            }
-        }
-
-        public static AudioClip? Load(string filePath, out ImportResult bassImportResult, out ImportResult naudioImportResult)
-        {
-            if (!File.Exists(filePath))
-                throw new FileNotFoundException($"Could not find file '{filePath}'.", filePath);
-
-            bassImportResult = ImportResult.NotAttempted;
-            try
-            {
-
-                AudioClip? clip = Bass.LoadAudio(filePath, out int bassCode);
-                if (bassCode == 0)
-                {
-                    bassImportResult = ImportResult.Ok;
-                    naudioImportResult = ImportResult.NotAttempted;
-                    return clip;
-                }
-            }
-            catch (DllNotFoundException ex)
-            {
-                bassImportResult = new ImportResult(ex.HResult, true);
-            }
-            catch (EntryPointNotFoundException ex)
-            {
-                bassImportResult = new ImportResult(ex.HResult, true);
-            }
-
-            if (!bassImportResult.WasAttempted) throw new Exception("unreachable");
-
-            try
-            {
-                AudioClip? naudioClip = NAudio.Load(filePath, out int naudioHResult);
-                if (naudioHResult == 0)
-                {
-                    naudioImportResult = ImportResult.Ok;
-                    return naudioClip;
-                }
-                naudioImportResult = new ImportResult(naudioHResult);
-                return null;
-            }
-            catch (DllNotFoundException ex)
-            {
-                naudioImportResult = new ImportResult(ex.HResult);
-                return null;
-            }
-        }
-
         /// <summary>
         /// Requires NAudio.dll, NAudio.Core.dll, NAudio.Wasapi.dll, NAudio.WinMN.dll
         /// </summary>
         public static class NAudio
         {
+            public static AudioClip? Load(string filePath)
+            {
+                if (!File.Exists(filePath))
+                    throw new FileNotFoundException(filePath);
+                using AudioFileReader reader = new(filePath);
+                int channels = reader.WaveFormat.Channels;
+                int sampleRate = reader.WaveFormat.SampleRate;
+
+                float[] samples = ReadAllSamples(reader);
+
+                AudioClip clip = AudioClip.Create(
+                    Path.GetFileNameWithoutExtension(filePath),
+                    samples.Length / channels,
+                    channels,
+                    sampleRate,
+                    false
+                );
+                clip.SetData(samples, 0);
+                return clip;
+            }
+
+            [Obsolete("Use the other Load overload and catch the exception yourself.")]
             public static AudioClip? Load(string filePath, out int HResult)
             {
                 if (!File.Exists(filePath))
@@ -139,6 +103,115 @@ namespace VoidLib2
                 }
             }
 
+            /// <summary>
+            /// Tries to load an audio clip from the given path.
+            /// </summary>
+            /// <param name="filePath">File path to load from.</param>
+            /// <param name="clip">The clip that was loaded, if sucessful; otherwise, null.
+            /// It is never null when sucessful.</param>
+            /// <returns>The bass import code.</returns>
+            /// <exception cref="FileNotFoundException"></exception>
+            public static int TryLoadAudio(string filePath, out AudioClip? clip)
+            {
+                if (!File.Exists(filePath))
+                    throw new FileNotFoundException($"Could not find file '{filePath}'.", filePath);
+
+                clip = null;
+
+                // Flags: BASS_SAMPLE_FLOAT (256) | BASS_STREAM_DECODE (2097152) | BASS_UNICODE (0x80000000)
+                uint flags = 256 | 2097152 | 0x80000000;
+
+                int handle = NativeBass.BASS_StreamCreateFile(false, filePath, 0, 0, flags);
+                if (handle == 0)
+                    return NativeBass.BASS_ErrorGetCode();
+
+                if (!NativeBass.BASS_ChannelGetInfo(handle, out NativeBass.BASS_CHANNELINFO info))
+                {
+                    NativeBass.BASS_StreamFree(handle);
+                    return NativeBass.BASS_ErrorGetCode();
+                }
+                long lengthBytes = NativeBass.BASS_ChannelGetLength(handle, 0 /* BASS_POS_BYTE */);
+                int totalSamples = (int)(lengthBytes / 4);
+                float[] sampleBuffer = new float[totalSamples];
+                if (NativeBass.BASS_ChannelGetData(handle, sampleBuffer, (int)lengthBytes) < 0)
+                {
+                    NativeBass.BASS_StreamFree(handle);
+                    return NativeBass.BASS_ErrorGetCode();
+                }
+                AudioClip loadedClip = AudioClip.Create(
+                    Path.GetFileName(filePath),
+                    totalSamples / info.chans,
+                    info.chans,
+                    info.freq,
+                    false
+                );
+                loadedClip.SetData(sampleBuffer, 0);
+                NativeBass.BASS_StreamFree(handle);
+                clip = loadedClip;
+                return 0;
+            }
+
+            /// <summary>
+            /// Tries to load an audio clip from the given path.
+            /// </summary>
+            /// <param name="filePath">File path to load from.</param>
+            /// <param name="clip">The clip that was loaded, if sucessful; otherwise, null.
+            /// It is never null when sucessful.</param>
+            /// <param name="code">The BASS import error code. This is always 0 on a sucessful import.</param>
+            /// <returns><see langword="true"/> if the clip was sucessfully loaded; otherwise, <see langword="false"/>.</returns>
+            /// <exception cref="FileNotFoundException"></exception>
+            public static bool TryLoadAudio(string filePath, [NotNullWhen(true)] out AudioClip? clip, out int code)
+            {
+                code = TryLoadAudio(filePath, out clip);
+                return code != 0;
+            }
+
+            /// <summary>
+            /// Loads an audio clip from the given path. Throws on faliure.
+            /// </summary>
+            /// <param name="filePath">File path to load from.</param>
+            /// <returns>The loaded <see cref="AudioClip"/>.</returns>
+            /// <exception cref="FileNotFoundException"></exception>
+            /// <exception cref="BassException"></exception>
+            public static AudioClip LoadAudio(string filePath)
+            {
+                if (!File.Exists(filePath))
+                    throw new FileNotFoundException($"Could not find file '{filePath}'.", filePath);
+
+                uint flags = 256 | 2097152 | 0x80000000;
+                int handle = NativeBass.BASS_StreamCreateFile(false, filePath, 0, 0, flags);
+                if (handle == 0)
+                    throw new BassException(NativeBass.BASS_ErrorGetCode());
+
+                if (!NativeBass.BASS_ChannelGetInfo(handle, out NativeBass.BASS_CHANNELINFO info))
+                {
+                    NativeBass.BASS_StreamFree(handle);
+                    throw new BassException(NativeBass.BASS_ErrorGetCode());
+                }
+
+                long lengthBytes = NativeBass.BASS_ChannelGetLength(handle, 0);
+                int totalSamples = (int)(lengthBytes / 4);
+                float[] sampleBuffer = new float[totalSamples];
+
+                if (NativeBass.BASS_ChannelGetData(handle, sampleBuffer, (int)lengthBytes) < 0)
+                {
+                    NativeBass.BASS_StreamFree(handle);
+                    throw new BassException(NativeBass.BASS_ErrorGetCode());
+                }
+
+                AudioClip clip = AudioClip.Create(
+                    Path.GetFileName(filePath),
+                    totalSamples / info.chans,
+                    info.chans,
+                    info.freq,
+                    false
+                );
+                clip.SetData(sampleBuffer, 0);
+                NativeBass.BASS_StreamFree(handle);
+                return clip;
+            }
+
+            [Obsolete("Use TryLoadAudio or the throwing LoadAudio overload.")]
             public static AudioClip? LoadAudio(string filePath, out int code)
             {
                 if (!File.Exists(filePath))
