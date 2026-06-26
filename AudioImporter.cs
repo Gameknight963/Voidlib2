@@ -1,6 +1,6 @@
 ﻿using HarmonyLib;
 using Il2CppSystem.Runtime.Remoting.Messaging;
-using NAudio.Utils;
+using System.Runtime.InteropServices;
 using NAudio.Wave;
 using System.Diagnostics.CodeAnalysis;
 using UnityEngine;
@@ -97,10 +97,7 @@ namespace VoidLib2
                 // clsid: IntPtr.Zero = use default device class
                 bool inited = NativeBass.BASS_Init(-1, 44100, 0, IntPtr.Zero, IntPtr.Zero);
                 if (!inited)
-                {
-                    int code = NativeBass.BASS_ErrorGetCode();
-                    throw new Exception($"BASS init failed with error {code}");
-                }
+                    throw new BassException(NativeBass.BASS_ErrorGetCode());
             }
 
             /// <summary>
@@ -163,7 +160,7 @@ namespace VoidLib2
             public static bool TryLoadAudio(string filePath, [NotNullWhen(true)] out AudioClip? clip, out int code)
             {
                 code = TryLoadAudio(filePath, out clip);
-                return code != 0;
+                return code == 0;
             }
 
             /// <summary>
@@ -210,6 +207,133 @@ namespace VoidLib2
                 NativeBass.BASS_StreamFree(handle);
                 return clip;
             }
+
+            /// <summary>
+            /// Tries to load an audio clip from the given stream.
+            /// </summary>
+            /// <param name="stream">Stream to load from.</param>
+            /// <param name="name">Name to assign to the clip.</param>
+            /// <param name="clip">The clip that was loaded, if successful; otherwise, <see langword="null"/>.
+            /// It is never null when successful.</param>
+            /// <returns>The BASS error code.</returns>
+            public static int TryLoadAudio(Stream stream, string name, out AudioClip? clip)
+            {
+                clip = null;
+                uint flags = 256 | 2097152;
+                NativeBass.BASS_FILEPROCS procs = CreateFileProcs(stream);
+                GCHandle pin = GCHandle.Alloc(procs);
+                try
+                {
+                    int handle = NativeBass.BASS_StreamCreateFileUser(2, flags, ref procs, IntPtr.Zero);
+                    if (handle == 0)
+                        return NativeBass.BASS_ErrorGetCode();
+
+                    if (!NativeBass.BASS_ChannelGetInfo(handle, out NativeBass.BASS_CHANNELINFO info))
+                    {
+                        NativeBass.BASS_StreamFree(handle);
+                        return NativeBass.BASS_ErrorGetCode();
+                    }
+
+                    long lengthBytes = NativeBass.BASS_ChannelGetLength(handle, 0);
+                    int totalSamples = (int)(lengthBytes / 4);
+                    float[] sampleBuffer = new float[totalSamples];
+
+                    if (NativeBass.BASS_ChannelGetData(handle, sampleBuffer, (int)lengthBytes) < 0)
+                    {
+                        NativeBass.BASS_StreamFree(handle);
+                        return NativeBass.BASS_ErrorGetCode();
+                    }
+
+                    AudioClip loadedClip = AudioClip.Create(name, totalSamples / info.chans, info.chans, info.freq, false);
+                    loadedClip.SetData(sampleBuffer, 0);
+                    NativeBass.BASS_StreamFree(handle);
+                    clip = loadedClip;
+                    return 0;
+                }
+                finally
+                {
+                    pin.Free();
+                }
+            }
+
+            /// <summary>
+            /// Tries to load an audio clip from the given stream.
+            /// </summary>
+            /// <param name="stream">Stream to load from.</param>
+            /// <param name="name">Name to assign to the clip.</param>
+            /// <param name="clip">The clip that was loaded, if successful; otherwise, <see langword="null"/>.
+            /// It is never null when successful.</param>
+            /// <param name="code">The BASS error code. This is always 0 on a successful import.</param>
+            /// <returns><see langword="true"/> if the clip was successfully loaded; otherwise, <see langword="false"/>.</returns>
+            public static bool TryLoadAudio(Stream stream, string name, [NotNullWhen(true)] out AudioClip? clip, out int code)
+            {
+                code = TryLoadAudio(stream, name, out clip);
+                return code == 0;
+            }
+
+            /// <summary>
+            /// Loads an audio clip from the given stream. Throws on failure.
+            /// </summary>
+            /// <param name="stream">Stream to load from.</param>
+            /// <param name="name">Name to assign to the clip.</param>
+            /// <returns>The loaded <see cref="AudioClip"/>.</returns>
+            /// <exception cref="BassException"></exception>
+            public static AudioClip LoadAudio(Stream stream, string name)
+            {
+                uint flags = 256 | 2097152;
+                NativeBass.BASS_FILEPROCS procs = CreateFileProcs(stream);
+                GCHandle pin = GCHandle.Alloc(procs);
+                try
+                {
+                    int handle = NativeBass.BASS_StreamCreateFileUser(2, flags, ref procs, IntPtr.Zero);
+                    if (handle == 0)
+                        throw new BassException(NativeBass.BASS_ErrorGetCode());
+
+                    if (!NativeBass.BASS_ChannelGetInfo(handle, out NativeBass.BASS_CHANNELINFO info))
+                    {
+                        NativeBass.BASS_StreamFree(handle);
+                        throw new BassException(NativeBass.BASS_ErrorGetCode());
+                    }
+
+                    long lengthBytes = NativeBass.BASS_ChannelGetLength(handle, 0);
+                    int totalSamples = (int)(lengthBytes / 4);
+                    float[] sampleBuffer = new float[totalSamples];
+
+                    if (NativeBass.BASS_ChannelGetData(handle, sampleBuffer, (int)lengthBytes) < 0)
+                    {
+                        NativeBass.BASS_StreamFree(handle);
+                        throw new BassException(NativeBass.BASS_ErrorGetCode());
+                    }
+
+                    AudioClip clip = AudioClip.Create(name, totalSamples / info.chans, info.chans, info.freq, false);
+                    clip.SetData(sampleBuffer, 0);
+                    NativeBass.BASS_StreamFree(handle);
+                    return clip;
+                }
+                finally
+                {
+                    pin.Free();
+                }
+            }
+
+            private static NativeBass.BASS_FILEPROCS CreateFileProcs(Stream stream) => new NativeBass.BASS_FILEPROCS
+            {
+                close = _ => { },
+                length = _ => stream.CanSeek ? stream.Length : 0,
+                read = (buffer, length, _) =>
+                {
+                    byte[] tmp = new byte[length];
+                    int read = stream.Read(tmp, 0, length);
+                    Marshal.Copy(tmp, 0, buffer, read);
+                    return read;
+                },
+                seek = (offset, _) =>
+                {
+                    if (!stream.CanSeek) return false;
+                    stream.Seek(offset, SeekOrigin.Begin);
+                    return true;
+                }
+            };
 
             [Obsolete("Use TryLoadAudio or the throwing LoadAudio overload.")]
             public static AudioClip? LoadAudio(string filePath, out int code)

@@ -74,6 +74,23 @@ namespace VoidLib2
         [DllImport(BASS_LIB)]
         public static extern int BASS_ErrorGetCode();
 
+        [DllImport(BASS_LIB)]
+        public static extern int BASS_StreamCreateFileUser(uint system, uint flags, ref BASS_FILEPROCS procs, IntPtr user);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct BASS_FILEPROCS
+        {
+            public FileProcClose close;
+            public FileProcLength length;
+            public FileProcRead read;
+            public FileProcSeek seek;
+        }
+
+        public delegate void FileProcClose(IntPtr user);
+        public delegate long FileProcLength(IntPtr user);
+        public delegate int FileProcRead(IntPtr buffer, int length, IntPtr user);
+        public delegate bool FileProcSeek(long offset, IntPtr user);
+
         [StructLayout(LayoutKind.Sequential)]
         public struct BASS_CHANNELINFO
         {
