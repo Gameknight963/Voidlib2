@@ -14,7 +14,5 @@ namespace VoidLib2
         {
             ErrorCode = errorCode;
         }
-
-        public override string Message => NativeBass.GetErrorMessage(ErrorCode);
     }
 }
