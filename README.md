@@ -24,34 +24,88 @@ on which dependencies are present. Bass is faster though so prefer it.
 
 ### NAudio
 
-```csharp
-VoidLib2.AudioImporter.NAudio.Load(string filePath, out int HResult)
-```
-
-Returns: `UnityEngine.AudioClip?`
-
-- Throws if file not found
-- Tries to load and if it's unsucessful returns null and you can inspect the HResult.
-  
-  > this is a dumb system and will change in the future
-  
-
 You will need `NAudio.dll`, `NAudio.Core.dll`,
 `NAudio.Wasapi.dll`, and `NAudio.WinMN.dll` present in UserLibs in order
 to load audio using NAudio.
 
-### Bass
-
 ```csharp
-VoidLib2.AudioImporter.Bass.LoadAudio(string filePath, out int code)
+VoidLib2.AudioImporter.NAudio.LoadAudio(string filePath)
 ```
 
 Returns: `UnityEngine.AudioClip?`
 
-- Throws if file is not found
-- If a bass stream error occurs, returns null
-  - The output parameter `code` will be set to the bass error code so you can inspect it
-  - On a successful import, `code` is 0
+- Throws `FileNotFoundException` if the file is not found
+- Otherwise, assuming some mysterious NAudio error doesn't happen, returns the loaded AudioClip
+
+```csharp
+VoidLib2.AudioImporter.NAudio.Load(Stream stream, AudioFileFormat format, string name = "AudioClip")
+```
+Returns: `UnityEngine.AudioClip?`
+ 
+ - Throws `FileNotFoundException` if the file is not found
+ - Throws if the format is not supported (mainly if you casted an `int` not defined in `AudioFileFormat`)
+
+**AudioFileFormat:**
+
+```csharp
+public enum AudioFileFormat
+{
+     Wav,
+     Mp3,
+     Aiff
+}
+```
+
+NAudio technically supports more, but they require extra libraries and I don't feel like handling that now.
+
+### Bass
+
+```csharp
+VoidLib2.AudioImporter.Bass.LoadAudio(string filePath)
+```
+
+Returns: `UnityEngine.AudioClip`
+
+- Throws `FileNotFoundException` file is not found
+- If a bass error occurs, throws `BassException`
+
+```csharp
+VoidLib2.AudioImporter.Bass.TryLoadAudio(string filePath, out AudioClip? clip)
+```
+
+Returns: `int`
+
+ - Throws `FileNotFoundException` if the file is not found
+ - Returns the error code. A nonzero error code indicates faliure.
+ - `clip` is the loaded `AudioClip`. If a bass error occurs, `clip` is null. Otherwise, never null.
+
+```csharp
+VoidLib2.AudioImporter.Bass.TryLoadAudio(string filePath, [NotNullWhen(true)] out AudioClip? clip, out int code)
+```
+
+Returns: `bool`
+
+ - Throws `FileNotFoundException` if the file is not found
+ - Returns `true` if the import was sucessful; otherwise, `false`.
+ - `clip` is the loaded `AudioClip`. If a bass error occurs, `clip` is null. Otherwise, never null, as indicated by the `NotNullWhenAttribute` (meaning you won't have to null check it or bang it)
+ - `code` is the bass error code. Again, a nonzero error code indicates faliure. You can discard this if you don't care for it, but it's reccomended to do something with it.
+
+#### BassException
+
+An exception repersenting a Bass faliure. 
+
+```csharp
+VoidLib2.BassException.ErrorCode
+```
+
+Type: `int`
+
+The bass error code, for you to inspect it.
+
+It also calls the base constructor with a human readable message, so you can inspect `Exception.Message` on a `BassException`.
+
+You can turn an error code into a message yourself using `NativeBass.GetErrorMessage(int errorCode)`.
+
 
 ## DynamicMenuEditor
 
@@ -64,6 +118,7 @@ public static bool AddMenuButton(
     out GameObject? resultObject)
 {
 ```
+
 
 Adds a new menu button to the dynamic menu (_not_ the main menu)
 
