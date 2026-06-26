@@ -56,6 +56,10 @@ NAudio technically supports more, but they require extra libraries and I don't f
 
 ### Bass
 
+The Bass audio importer is much more robust than the NAudio one, mainly since Bass is just better.
+
+Bass will be automatically initialized in a static constructor (which runs just before any of it's methods are used for the first time). You do not need to initialize Bass yourself.
+
 ```csharp
 AudioClip LoadAudio(string filePath)
 ```
@@ -80,6 +84,8 @@ bool TryLoadAudio(string filePath, out AudioClip? clip, out int code)
  - `clip` is the loaded `AudioClip`. If a bass error occurs, `clip` is null. Otherwise, never null, indicated by `NotNullWhenAttribute` (meaning you won't have to null check it or bang it)
  - `code` is the bass error code. Again, a nonzero error code indicates faliure. You can discard this if you don't care for it, but it's reccomended to do something with it.
 
+There are also overloads for loading audio from Streams. Use them as needed, Bass will automatically detect the format since it's awesome.
+
 #### BassException
 
 An exception repersenting a Bass faliure. 
@@ -88,11 +94,27 @@ An exception repersenting a Bass faliure.
 int ErrorCode { get; }
 ```
 
-The bass error code, for you to inspect it.
+The bass error code, for you to inspect it. eg '41'
 
-It also calls the base constructor with a human readable message, so you can inspect `Exception.Message` on a `BassException`.
+```csharp
+public string ErrorName { get; }
+```
 
-You can turn an error code into a message yourself using `NativeBass.GetErrorMessage(int errorCode)`.
+The error name, eg 'BASS_ERROR_FILEFORM'
+
+```csharp
+public string ErrorDescription { get; }
+```
+The error description, eg 'Unsupported file format'
+
+It also calls the base constructor with a human readable message. A message looks something like this:
+
+```
+BASS_ERROR_FILEFORM (41): Unsupported file format
+```
+
+You can turn an error code into a name yourself using
+`NativeBass.GetErrorName(int errorCode)`, and into a description using `NativeBass.GetErrorMessage(int errorCode)`.
 
 
 ## DynamicMenuEditor
