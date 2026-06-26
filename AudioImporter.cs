@@ -1,6 +1,4 @@
-﻿using HarmonyLib;
-using Il2CppSystem.Runtime.Remoting.Messaging;
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using NAudio.Wave;
 using System.Diagnostics.CodeAnalysis;
 using UnityEngine;
@@ -14,6 +12,14 @@ namespace VoidLib2
         /// </summary>
         public static class NAudio
         {
+            /// <summary>
+            /// Loads an audio clip from a file.
+            /// </summary>
+            /// <param name="filePath">The path to the audio file.</param>
+            /// <returns>The loaded <see cref="AudioClip"/>.</returns>
+            /// <exception cref="FileNotFoundException">
+            /// Thrown if <paramref name="filePath"/> does not exist.
+            /// </exception>
             public static AudioClip? Load(string filePath)
             {
                 if (!File.Exists(filePath))
@@ -33,6 +39,83 @@ namespace VoidLib2
                 );
                 clip.SetData(samples, 0);
                 return clip;
+            }
+
+            /// <summary>
+            /// Loads an audio clip from a stream.
+            /// </summary>
+            /// <param name="stream">
+            /// The stream containing the audio data.
+            /// </param>
+            /// <param name="format">The format of the audio data contained in the stream.</param>
+            /// <param name="name">The name to assign to the created <see cref="AudioClip"/>.</param>
+            /// <returns>The loaded <see cref="AudioClip"/>.</returns>
+            public static AudioClip? Load(Stream stream, AudioFileFormat format, string name = "AudioClip")
+            {
+                WaveStream reader = format switch
+                {
+                    AudioFileFormat.Wav => new WaveFileReader(stream),
+                    AudioFileFormat.Mp3 => new Mp3FileReader(stream),
+                    AudioFileFormat.Aiff => new AiffFileReader(stream),
+                    _ => throw new NotSupportedException($"Unsupported format: {format}")
+                };
+
+                using (reader)
+                {
+                    int channels = reader.WaveFormat.Channels;
+                    int sampleRate = reader.WaveFormat.SampleRate;
+
+                    float[] samples = ReadAllSamples(reader.ToSampleProvider());
+
+                    AudioClip clip = AudioClip.Create(
+                        name,
+                        samples.Length / channels,
+                        channels,
+                        sampleRate,
+                        false
+                    );
+
+                    clip.SetData(samples, 0);
+                    return clip;
+                }
+            }
+
+            public enum AudioFileFormat
+            {
+                Wav,
+                Mp3,
+                Aiff
+            }
+
+            private static float[] ReadAllSamples(AudioFileReader reader)
+            {
+                List<float> sampleList = new((int)(reader.Length / 4));
+
+                float[] buffer = new float[4096];
+                int read;
+
+                while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    for (int i = 0; i < read; i++)
+                        sampleList.Add(buffer[i]);
+                }
+
+                return sampleList.ToArray();
+            }
+
+            private static float[] ReadAllSamples(ISampleProvider provider)
+            {
+                List<float> samples = new();
+                float[] buffer = new float[4096];
+
+                int read;
+                while ((read = provider.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    for (int i = 0; i < read; i++)
+                        samples.Add(buffer[i]);
+                }
+
+                return samples.ToArray();
             }
 
             [Obsolete("Use the other Load overload and catch the exception yourself.")]
@@ -65,22 +148,6 @@ namespace VoidLib2
                     HResult = ex.HResult;
                     return null;
                 }
-            }
-
-            private static float[] ReadAllSamples(AudioFileReader reader)
-            {
-                List<float> sampleList = new((int)(reader.Length / 4));
-
-                float[] buffer = new float[4096];
-                int read;
-
-                while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    for (int i = 0; i < read; i++)
-                        sampleList.Add(buffer[i]);
-                }
-
-                return sampleList.ToArray();
             }
         }
         /// <summary>
