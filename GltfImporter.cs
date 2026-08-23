@@ -6,7 +6,7 @@ namespace VoidLib2
     /// <summary>
     /// Requires VGltf.dll and VJson.dll
     /// </summary>
-    internal static class GltfImporter
+    public static class GltfImporter
     {
         public static GameObject LoadGlb(string path, string? name = null)
         {
