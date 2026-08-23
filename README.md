@@ -371,9 +371,8 @@ public ChirpList(DialogueManager manager)
 ```
 To use it: create a new Instance of a ChirpList and pass the DialogueManager into it's constructor. Then use it like a dictionary and it will update the DialogueManager.
 
-[!WARNING]
-
-Although it implements `IDictionary`, it does not change the underylying fact that Kojo's `List<ChirpData>`is O(1). It just makes it easier to use.
+> [!WARNING]
+> Although it implements `IDictionary`, it does not change the underylying fact that Kojo's `List<ChirpData>`is O(n). It just makes it easier to use.
 
 ## ShaderUtils
 Some cool methods having to do with shaders.
