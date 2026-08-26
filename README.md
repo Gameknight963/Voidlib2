@@ -2,6 +2,9 @@
 
 Modding library containing various utilites for modding Miside Zero.
 
+![Downloads](https://img.shields.io/github/downloads/Gameknight963/Voidlib2/total)
+![Latest Release](https://img.shields.io/github/v/release/Gameknight963/Voidlib2)
+
 ### Features:
 
 - gltf importer (through vgltf)
