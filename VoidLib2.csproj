@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <InformationalVersion>2.3.0</InformationalVersion>
+    <InformationalVersion>2.4.0</InformationalVersion>
     <GameManagedPath Condition="'$(GameManagedPath)' == ''">$(MSBuildThisFileDirectory)deps\Managed</GameManagedPath>
     <AssemblySearchPaths>{HintPathFromItem};{TargetFrameworkDirectory};{RawFileName}</AssemblySearchPaths>
   </PropertyGroup>
