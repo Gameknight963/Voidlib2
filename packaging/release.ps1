@@ -131,6 +131,12 @@ if ($Mode -eq 'Draft') {
         }
         $assets += $optionalPath
     }
+    $assemblyPath = Join-Path $assetRoot 'VoidLib2.dll'
+    if ($report.standaloneAssembly.file -ne 'VoidLib2.dll' -or
+        (Get-FileHash -LiteralPath $assemblyPath -Algorithm SHA256).Hash -ne $report.standaloneAssembly.sha256) {
+        throw 'Standalone VoidLib2.dll does not match the build report.'
+    }
+    $assets += $assemblyPath
     $notesPath = Join-Path $assetRoot 'release-notes.md'
     [IO.File]::WriteAllText($notesPath, '')
     Invoke-Gh release create $Tag @assets --verify-tag --draft --title $Tag --notes-file $notesPath

@@ -39,7 +39,12 @@ function global:gh {
   return (@{isDraft=$false;isPrerelease=$global:prerelease;tagName=$tag} | ConvertTo-Json)
  }
  if ($args[1] -eq 'download') { $global:downloaded = $true; return }
- if ($args[1] -eq 'create') { $global:drafted = $true; return }
+ if ($args[1] -eq 'create') {
+  foreach ($file in @($zipName, 'package-report.json', 'OptionalDependencies.zip', 'VoidLib2.dll')) {
+   if ((Join-Path $assetRoot $file) -notin $args) { throw "Missing release asset: $file" }
+  }
+  $global:drafted = $true; return
+ }
  throw 'Unexpected gh invocation'
 }
 function global:tcli {
@@ -95,4 +100,32 @@ if ($global:published) { throw 'Dry run attempted an upload' }
 Write-Output 'PASS: dry run never calls tcli'
 $env:TCLI_AUTH_TOKEN = $null
 Expect-Failure 'missing token rejected' { & $releaseScript -Mode Publish -Tag $tag -AssetDirectory $assetArg } 'Missing TCLI_AUTH_TOKEN'
+# All installable dependencies must also be present in the grouped download.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$core = [IO.Compression.ZipFile]::OpenRead((Join-Path $assetRoot $zipName))
+$optional = [IO.Compression.ZipFile]::OpenRead((Join-Path $assetRoot 'OptionalDependencies.zip'))
+try {
+ foreach ($mapping in $config.extras) {
+  $installed = $core.GetEntry('UserLibs/' + [IO.Path]::GetFileName($mapping.source))
+  $grouped = $optional.GetEntry($mapping.destination)
+  if (-not $installed -or -not $grouped) { throw 'Importer dependency is missing from an archive' }
+  $installedStream = $installed.Open(); $groupedStream = $grouped.Open()
+  $hash = [Security.Cryptography.SHA256]::Create()
+  try {
+   if ([BitConverter]::ToString($hash.ComputeHash($installedStream)) -ne [BitConverter]::ToString($hash.ComputeHash($groupedStream))) {
+    throw 'Importer dependency differs between archives'
+   }
+  } finally { $installedStream.Dispose(); $groupedStream.Dispose(); $hash.Dispose() }
+ }
+ $coreAssembly = $core.GetEntry('UserLibs/VoidLib2.dll').Open()
+ $hash = [Security.Cryptography.SHA256]::Create()
+ try { $coreHash = [BitConverter]::ToString($hash.ComputeHash($coreAssembly)).Replace('-', '') }
+ finally { $coreAssembly.Dispose(); $hash.Dispose() }
+ if ($coreHash -ne (Get-FileHash (Join-Path $assetRoot 'VoidLib2.dll')).Hash) { throw 'Standalone DLL differs from installed DLL' }
+} finally { $core.Dispose(); $optional.Dispose() }
+Write-Output 'PASS: all dependencies included and standalone DLL matches core package'
+$standalonePath = Join-Path $assetRoot 'VoidLib2.dll'
+[IO.File]::AppendAllText($standalonePath, 'tampered')
+Expect-Failure 'tampered standalone asset rejected' { & $releaseScript -Mode Draft -Tag $tag -AssetDirectory $assetArg } 'Standalone VoidLib2.dll'
+Copy-Item "$repo/artifacts/packages/VoidLib2.dll" -Destination $standalonePath -Force
 $env:GH_TOKEN = $null

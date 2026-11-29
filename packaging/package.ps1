@@ -53,6 +53,7 @@ New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 $stage = Join-Path $outputRoot ('.stage-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 $entries = @{}
+$assemblyCache = @{}
 
 function Add-PackageFile([string]$Source, [string]$Destination) {
     $destinationName = $Destination.Replace('\', '/')
@@ -92,7 +93,11 @@ function Assert-Payload {
             throw "Game or loader DLL must not be distributed: $entry"
         }
         if ($entry.EndsWith('.dll') -and $entry -notin $nativeFiles) {
-            $assembly = [Reflection.Assembly]::ReflectionOnlyLoad([IO.File]::ReadAllBytes($entries[$entry]))
+            $hash = (Get-FileHash -LiteralPath $entries[$entry] -Algorithm SHA256).Hash
+            if (-not $assemblyCache.ContainsKey($hash)) {
+                $assemblyCache[$hash] = [Reflection.Assembly]::ReflectionOnlyLoad([IO.File]::ReadAllBytes($entries[$entry]))
+            }
+            $assembly = $assemblyCache[$hash]
             if (@($assembly.GetReferencedAssemblies() | Where-Object { $_.Name.StartsWith('Il2Cpp') -or ($_.Name -eq 'System.Runtime' -and $_.Version.Major -ge 6) }).Count) {
                 throw "IL2CPP or modern .NET dependency in Mono package: $entry"
             }
@@ -128,6 +133,10 @@ function Get-Inventory {
 
 try {
     Add-Mappings $config.files
+    # The Thunderstore install includes every optional importer dependency.
+    foreach ($mapping in $extras) {
+        Add-PackageFile (Get-RepoPath $mapping.source) ('UserLibs/' + [IO.Path]::GetFileName($mapping.source))
+    }
     Assert-Payload
     Add-PackageFile (Get-RepoPath $config.readme) 'README.md'
     Add-PackageFile (Get-RepoPath 'packaging/icon.png') 'icon.png'
@@ -152,8 +161,11 @@ try {
         zip = [IO.Path]::GetFileName($zipPath); sha256 = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant();
         files = @(Get-Inventory)
     }
+    $assemblyPath = Join-Path $outputRoot 'VoidLib2.dll'
+    Copy-Item -LiteralPath $entries['UserLibs/VoidLib2.dll'] -Destination $assemblyPath -Force
+    $report['standaloneAssembly'] = [ordered]@{ file = 'VoidLib2.dll'; sha256 = (Get-FileHash -LiteralPath $assemblyPath -Algorithm SHA256).Hash.ToLowerInvariant() }
     if ($extras.Count -gt 0) {
-        # Keep optional GitHub downloads separate from the Thunderstore core package.
+        # Also offer the grouped dependency download for manual consumers.
         $entries = @{}
         Add-Mappings $extras
         Assert-Payload

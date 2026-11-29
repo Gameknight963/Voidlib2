@@ -50,6 +50,7 @@
     }
   ],
   "nativeFiles": [
-    "AudioImporter.Bass/bass.dll"
+    "AudioImporter.Bass/bass.dll",
+    "UserLibs/bass.dll"
   ]
 }
