@@ -1,0 +1,55 @@
+{
+  "name": "VoidLib2",
+  "namespace": "gameknight963",
+  "community": "miside-zero",
+  "website": "https://github.com/Gameknight963/Voidlib2",
+  "description": "Utilities for MiSide Zero mod development: audio and GLB importers, settings helpers, and game utilities.",
+  "projects": [
+    "VoidLib2.csproj"
+  ],
+  "versionSource": "VoidLib2.csproj",
+  "versionPattern": "<InformationalVersion>(\\d+\\.\\d+\\.\\d+)</InformationalVersion>",
+  "readme": "packaging/README.md",
+  "dependencies": [
+    "LavaGang-MelonLoader-0.7.3"
+  ],
+  "files": [
+    {
+      "source": "bin/Release/net472/VoidLib2.dll",
+      "destination": "UserLibs/VoidLib2.dll"
+    }
+  ],
+  "extras": [
+    {
+      "source": "deps/bass.dll",
+      "destination": "AudioImporter.Bass/bass.dll"
+    },
+    {
+      "source": "deps/lib/NAudio.dll",
+      "destination": "AudioImporter.NAudio/NAudio.dll"
+    },
+    {
+      "source": "deps/lib/NAudio.Core.dll",
+      "destination": "AudioImporter.NAudio/NAudio.Core.dll"
+    },
+    {
+      "source": "deps/lib/NAudio.Wasapi.dll",
+      "destination": "AudioImporter.NAudio/NAudio.Wasapi.dll"
+    },
+    {
+      "source": "deps/lib/NAudio.WinMM.dll",
+      "destination": "AudioImporter.NAudio/NAudio.WinMM.dll"
+    },
+    {
+      "source": "deps/lib/VGltf.dll",
+      "destination": "GltfImporter/VGltf.dll"
+    },
+    {
+      "source": "deps/lib/VJson.dll",
+      "destination": "GltfImporter/VJson.dll"
+    }
+  ],
+  "nativeFiles": [
+    "AudioImporter.Bass/bass.dll"
+  ]
+}
