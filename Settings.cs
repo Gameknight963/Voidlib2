@@ -1,4 +1,3 @@
-﻿using Il2Cpp;
 using UnityEngine;
 using UnityEngine.Rendering.PostProcessing;
 
@@ -8,7 +7,7 @@ namespace VoidLib2
     {
         private static readonly System.Reflection.FieldInfo? _colorGradingField;
 
-        public static readonly SettingsManager SettingsInstance = Il2Cpp.Void.instance.settings;
+        public static readonly SettingsManager SettingsInstance = global::Void.instance.settings;
 
         static Settings()
         {
@@ -116,9 +115,8 @@ namespace VoidLib2
             set
             {
                 SettingsInstance.settings.sensitivity = value;
-                SettingsInstance.sensitivity = value;
                 if (PlayerManager.instance && PlayerManager.instance.look)
-                    PlayerManager.instance.look.sensitivity = value;
+                    PlayerManager.instance.look.UpdateSensitivity();
             }
         }
 

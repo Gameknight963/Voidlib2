@@ -1,4 +1,3 @@
-﻿using Il2Cpp;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;

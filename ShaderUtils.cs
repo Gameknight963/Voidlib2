@@ -1,5 +1,4 @@
-﻿using UnityEngine;
-using static Il2CppRootMotion.FinalIK.GrounderQuadruped;
+using UnityEngine;
 
 namespace VoidLib2
 {
