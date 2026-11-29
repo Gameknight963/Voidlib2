@@ -23,16 +23,16 @@ Presented by class name.
 ## AudioImporter
 
 It contains two nested classes: `NAudio` and `Bass`. Use the one you want based
-on which dependencies are present. Bass is faster though so prefer it.
+on which dependencies are present. I prefer Bass though.
 
 ### NAudio
 
 You will need `NAudio.dll`, `NAudio.Core.dll`,
-`NAudio.Wasapi.dll`, and `NAudio.WinMN.dll` present in UserLibs in order
+`NAudio.Wasapi.dll`, and `NAudio.WinMM.dll` present in UserLibs in order
 to load audio using NAudio.
 
 ```csharp
-AudioClip LoadAudio(string filePath)
+AudioClip Load(string filePath)
 ```
 
 - Throws `FileNotFoundException` if the file is not found
@@ -41,7 +41,7 @@ AudioClip LoadAudio(string filePath)
 ```csharp
 AudioClip Load(Stream stream, AudioFileFormat format, string name = "AudioClip")
 ``` 
- - Throws `FileNotFoundException` if the file is not found
+ - Reads audio from the supplied stream.
  - Throws if the format is not supported (mainly if you casted an `int` not defined in `AudioFileFormat`)
 
 **AudioFileFormat:**
@@ -129,7 +129,6 @@ public static bool AddMenuButton(
     string buttonText, 
     string name, 
     out GameObject? resultObject)
-{
 ```
 
 
@@ -142,10 +141,11 @@ Adds a new menu button to the dynamic menu (_not_ the main menu)
 - `string buttonText`: The text the button will display.
 - `string name`: The name of the GameObject (button) that will be created.
 - `out GameObject? resultObject`: The resulting GameObject.
-  Returns: Whether the operation was successful. So:
-- If you call it on any other scene besides Version 1.9 POST or Sample Level Setup
-- If it fails to find the Menu gameobject
-  This will probably throw an InvalidOperationException if you call it on the wrong scene soon.
+
+Returns `false` if it cannot find the loaded `Return`, `Menu`, and `Resume` buttons
+(including inactive ones), or if the selected template lacks a RectTransform or a supported text component.
+Otherwise returns `true` and sets `resultObject` to the new button.
+Throws `ArgumentOutOfRangeException` for an invalid `ButtonType`.
 
 `AddMenuGroup()`, `AddMenuSlider()`, and `AddMenuCheckbox()` are planned.
 
@@ -169,7 +169,7 @@ public static bool SetEnabled(bool state)
 ```
 
 Does **NOT** disable the GameObject, since that can cause issues. Sets whether
-the collision should be enabled **and** if it's MeshRenderers are enabled, disabling it for
+the collision should be enabled **and** if its MeshRenderer is enabled, disabling it for
 all practical purposes.
 
 ## Extensions
@@ -181,7 +181,8 @@ all practical purposes.
 public static GameObject FindFirstChild(this GameObject g, string name)
 ```
 
-Finds the first child of the given GameObject with a matching name.
+Finds a direct child of the given GameObject by name, or follows a relative child path.
+Throws `NullReferenceException` if no matching child exists.
 
 ## GltfImporter
 
@@ -193,7 +194,7 @@ Loads a .glb file and builds a Unity GameObject hierarchy.
 
 1. Checks file exists (otherwise throws `FileNotFoundException`)
 2. Parses GLB via `VGltf.GltfContainer`
-3. Loads the glb into the game, preserving the structure of the different parts of the glb.
+3. Builds the parent-child hierarchy. Node translation, rotation, and scale are not applied.
 
 Gltf will be supported soon since it's only a few code changes
 
@@ -213,7 +214,7 @@ Builds a GLTF node into a Unity GameObject.
 public static (UnityEngine.Mesh, int?) BuildMesh(GltfContainer container, int meshIndex)
 ```
 
-Converts GLTF mesh into Unity Mesh.
+Converts the first primitive of a GLTF mesh into a Unity Mesh.
 
 Returns: `(Mesh, materialIndex?)`
 
@@ -236,7 +237,7 @@ Reads float3 vertex data from buffer. Flips X axis for Unity space
 ---
 
 ```csharp
-public static Vector2[] ReadVec2Array(GltfContainer container, int accessorIndex)\
+public static Vector2[] ReadVec2Array(GltfContainer container, int accessorIndex)
 ```
 
 Reads UV data. Flips V coordinate to match Unity
@@ -253,9 +254,11 @@ Reads triangle indices.
 
 ## Music
 Contains one method:
+
 ```csharp
 public static bool SetMusicMuted(bool muted)
 ```
+
 Tries to find this GameObject:
 <br>
 `"World/Ambience/Ambient Music"`
@@ -270,7 +273,7 @@ Check the [bass documentation](https://www.un4seen.com/doc/#bass/bass.html) for 
 
 ## Settings
 
-A wrapper class for getting and setting game settings easily. Completely reimplements what SettingsManager does.
+A wrapper class for getting and setting the game settings listed below without applying every setting at once.
 
 ### MasterVolume
 
@@ -330,7 +333,7 @@ Also applies to the active player camera if available.
 
 ### Sensitivity
 
-Gets or sets mouse look sensitivity.  
+Gets or sets mouse look sensitivity.
 Also updates the player look controller if present.
 
 ---
@@ -358,12 +361,12 @@ Applied via `QualitySettings.antiAliasing`.
 
 #### Why use this?
 
-Although all these settings are technically accessible through `Void.settings.Instance.ApplyAllSettings()`,
-VoidLib2's wrapper is better, faster, more explicit, and localized. `ApplyAllSettings()` through the 
-SettingsManager instance applies EVERY setting even when you want to change just one.
+You can also apply settings through `SettingsManager.Instance.ApplyAllSettings()`,
+but that applies EVERY setting even when you want to change just one.
 For example, changing FOV would trigger graphics updates. 
 
-There is no downside of using this except maybe the brightness setting since it uses reflection.
+These properties apply individual settings without automatically saving them. To persist your changes,
+call `Settings.SettingsInstance.SaveSettings()` after setting the properties you want.
 
 ## ChirpList
 
@@ -384,8 +387,8 @@ Some cool methods having to do with shaders.
 public static void SetShaderRecursive(GameObject root, Shader shader)
 ```
 
-Does exactly what you think it does. Sets all the shaders of every `Renderer` whose 
-GameObject is a child of `root`, to whatever you want.
+Does exactly what you think it does. Sets the shaders of every `Renderer` on `root`
+and its children, including inactive objects, to whatever you want.
 
 ```csharp
 public static void SetColorRecursive(GameObject root, Color color)
