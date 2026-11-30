@@ -61,7 +61,7 @@ namespace VoidLib2
                     newButton = UnityEngine.Object.Instantiate(
                     returnButton, mainMenu.transform);
                     RectTransform rectTransform = newButton.GetComponent<RectTransform>();
-                    rectTransform.anchoredPosition = new Vector2(20f, rectTransform.anchoredPosition.y);
+                    rectTransform.anchoredPosition = new Vector2(20f, posY);
                     break;
 
                 case ButtonType.Big:
