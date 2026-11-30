@@ -41,14 +41,7 @@ namespace VoidLib2
             out GameObject? resultObject)
         {
             resultObject = null;
-            if (SceneManager.GetActiveScene().name != "Version 1.9 POST"
-                || SceneManager.GetActiveScene().name != "Sample Level Setup") return false;
-
-            if (returnButton == null || mainMenu == null || resumeButton == null)
-            {
-                UpdateCachedGameObjects();
-                if (mainMenu == null) return false;
-            }
+            if (!UpdateCachedGameObjects()) return false;
 
             RectTransform RectTransform;
             GameObject newButton;
